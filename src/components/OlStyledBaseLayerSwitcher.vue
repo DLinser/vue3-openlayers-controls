@@ -75,6 +75,10 @@ import useControl from '@/composables/useControl'
 import type { Coordinate } from 'ol/coordinate'
 import { globalI18n, defaultI18n } from '@/i18n'
 
+// 底图预览依赖 ol-ext 给 ol 的 Layer/Source 原型挂载的 getPreview 方法。
+// 显式副作用引入，避免生产构建摇树时补丁代码被丢弃导致无法生成预览图
+import 'ol-ext/layer/GetPreview'
+
 // 使用 i18n，优先使用全局配置的 i18n，否则使用默认的
 const t = (key: string) => {
   if (globalI18n) {
@@ -122,6 +126,20 @@ const panelPosition = ref('bottom-right')
 // 获取底图图层组
 let baseLayers: BaseLayer[] = []
 
+// 注意：不能使用 constructor.name 或 instanceof 判断图层类型，
+// 生产构建会压缩类名，且库内打包的 ol 与使用方的 ol 可能不是同一份
+const isLayerGroup = (layer: BaseLayer): layer is LayerGroup =>
+  typeof (layer as LayerGroup).getLayers === 'function'
+
+const isTileLayer = (layer: BaseLayer): boolean => {
+  if (isLayerGroup(layer)) return false
+  const source = (layer as { getSource?: () => SourceType | null }).getSource?.()
+  return (
+    !!source &&
+    typeof (source as { getTileGrid?: unknown }).getTileGrid === 'function'
+  )
+}
+
 const getBaseLayers = () => {
   if (props.layerGroup && props.layerGroup.getLayers) {
     return props.layerGroup.getLayers().getArray()
@@ -131,10 +149,7 @@ const getBaseLayers = () => {
     // 如果没有传入layerGroup，则使用地图的所有瓦片图层
     const layers = map.getLayers().getArray()
     // 过滤出瓦片图层作为底图
-    return layers.filter(layer => {
-      // 检查是否为瓦片图层
-      return layer.constructor.name.includes('Tile')
-    })
+    return layers.filter(isTileLayer)
   }
   return []
 }
@@ -164,13 +179,16 @@ function getLayerPreview(layer: BaseLayer): string[] {
     let resolution = props.previewResolution
 
     let source: SourceType | null = null
-    if (layer.constructor.name.includes('LayerGroup')) {
-      if ((layer as any).getLayers().getArray().length) {
+    if (isLayerGroup(layer)) {
+      const childLayers = layer.getLayers().getArray()
+      if (childLayers.length) {
         // 只是用于获取中心点和分辨率
-        source = (layer as any).getLayers().getArray()[0].getSource()
+        source =
+          (childLayers[0] as { getSource?: () => SourceType | null }).getSource?.() ??
+          null
       }
     } else {
-      source = (layer as any).getSource()
+      source = (layer as { getSource?: () => SourceType | null }).getSource?.() ?? null
     }
 
     // 获取中心点
@@ -198,7 +216,6 @@ function getLayerPreview(layer: BaseLayer): string[] {
           resolution = tileGrid.getResolution(0)
         }
       }
-      debugger
       // 如果仍未获取到分辨率，基于坐标系范围计算
       if (resolution === undefined) {
         const sourceProjection = source?.getProjection?.()
@@ -214,8 +231,22 @@ function getLayerPreview(layer: BaseLayer): string[] {
       }
     }
     // 处理图层组的情况
-    if (layer.constructor.name.includes('LayerGroup')) {
-      return (layer as any).getPreview(center, resolution)
+    if (isLayerGroup(layer)) {
+      // 优先调用图层组自身的getPreview方法
+      if (typeof (layer as any).getPreview === 'function') {
+        const groupPreviews = (layer as any).getPreview(center, resolution)
+        if (Array.isArray(groupPreviews)) {
+          return groupPreviews
+        } else if (groupPreviews) {
+          return [groupPreviews]
+        }
+        return []
+      }
+      // 图层组没有getPreview方法时，回退为收集各子图层的预览图
+      return layer
+        .getLayers()
+        .getArray()
+        .flatMap(childLayer => getLayerPreview(childLayer))
     } else {
       // 尝试调用图层的getPreview方法
       if (typeof (layer as any)?.getPreview === 'function') {

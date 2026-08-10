@@ -4,7 +4,7 @@
     "openlayers",
     "vue3-openlayers"
   ],
-  "version": "0.0.8",
+  "version": "0.0.9",
   "description": "Styled controls for Vue3 OpenLayers",
   "type": "module",
   "author": "DLinser",
@@ -50,16 +50,14 @@
   },
   "peerDependencies": {
     "ol": "^10.7.0",
+    "ol-ext": "^4.0.21",
     "vue": "^3.0.0",
     "vue3-openlayers": "^11.6.2"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",
     "element-plus": "^2.11.7",
-    "ol": "^10.7.0",
-    "vue": "^3.5.23",
-    "vue-router": "^4.6.3",
-    "vue3-openlayers": "^11.6.2"
+    "vue-router": "^4.6.3"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
@@ -73,13 +71,17 @@
     "eslint-plugin-prettier": "^5.5.4",
     "eslint-plugin-vue": "^10.5.1",
     "gh-pages": "^6.3.0",
+    "ol": "^10.7.0",
+    "ol-ext": "^4.0.21",
     "prettier": "^3.6.2",
     "sass": "^1.93.3",
     "typescript": "~5.9.3",
     "vite": "^7.1.7",
     "vite-plugin-dts": "^4.5.4",
     "vitepress": "^1.6.4",
+    "vue": "^3.5.23",
     "vue-eslint-parser": "^10.2.0",
+    "vue3-openlayers": "^11.6.2",
     "vue-tsc": "^3.1.0"
   }
 }
